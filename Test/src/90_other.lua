@@ -626,7 +626,8 @@ do
         local lighting = Services.Lighting
         if state then
             if setfpscap then
-                pcall(setfpscap, Library.Options.FpsBoostCap or 240)
+                local cap = Library.Options.FpsBoostCap
+                pcall(setfpscap, (cap and cap.Value) or 240)
             end
             savedLighting = {
                 shadows = lighting.GlobalShadows,
@@ -695,15 +696,13 @@ do
     end)
 end
 
--- === Гарантия видимости окна: AutoShow в Obsidian срабатывает один раз при
--- создании окна; если в этот момент что-то из библиотечных аддонов пометило
--- загрузку активной, окно может остаться скрытым. Через 3 секунды после
--- полной загрузки всех модулей принудительно показываем, если скрыто. ===
+-- === Гарантия видимости окна (WindUI): если по какой-то причине окно
+-- оказалось закрытым после загрузки модулей, через 3 секунды открываем. ===
 task.delay(3, function()
     pcall(function()
-        local frame = Library.Window and Library.Window.MainFrame
-        if Library.Window and frame and (not Library.Toggled or not frame.Visible) then
-            Library:Toggle(true)
+        local w = Library.Window
+        if w and not w.Destroyed and w.Closed then
+            w:Open()
         end
     end)
 end)

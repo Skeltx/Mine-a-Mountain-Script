@@ -304,21 +304,441 @@ local SUFFIXES = { "", "k", "M", "B", "T", "Qa" }
 local PARSE_MULTIPLIERS = { k = 1e3, m = 1e6, b = 1e9, t = 1e12, qa = 1e15 }
 local CONTAINER_NAMES = { "DroppedCrystals", "Crystals" }
 
-local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
-local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
-local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
-local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+-- ====================================================================
+-- UI: WindUI + совместимый слой (старый Obsidian-подобный API)
+-- Модули ниже по-прежнему вызывают AddLeftGroupbox/AddToggle/... —
+-- этот слой переводит их на нативные элементы WindUI.
+-- ====================================================================
+local WINDUI_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
 
-Library.ForceCheckbox = false
-Library.ShowToggleFrameInKeybinds = true
+local windOk, WindUI = pcall(function()
+    return loadstring(game:HttpGet(WINDUI_URL))()
+end)
 
-local Window = Library:CreateWindow({
+if not windOk or type(WindUI) ~= "table" then
+    error("[MaM] WindUI load failed: " .. tostring(WindUI))
+end
+
+local UiWindow = WindUI:CreateWindow({
     Title = "Mine a Mountain",
-    Footer = "by Skeltx",
-    AutoShow = true,
-    NotifySide = "Right",
-    ShowCustomCursor = false,
+    Author = "by Skeltx",
+    Folder = "Skeltx",
+    Icon = "mountain",
+    Theme = "Dark",
+    Size = UDim2.fromOffset(660, 480),
+    MinSize = Vector2.new(560, 360),
+    MaxSize = Vector2.new(900, 640),
+    ToggleKey = Enum.KeyCode[Config.KeybindMenu] or Enum.KeyCode.RightControl,
+    Transparent = true,
+    Resizable = true,
+    HideSearchBar = false,
 })
+
+local function keyCodeOf(name)
+    if typeof(name) == "EnumItem" then
+        return name
+    end
+    if type(name) ~= "string" or name == "" then
+        return nil
+    end
+    local ok, code = pcall(function()
+        return Enum.KeyCode[name]
+    end)
+    if ok then
+        return code
+    end
+    return nil
+end
+
+-- Таблица-набор (map) -> массив значений, который понимает WindUI Dropdown.
+local function toSelection(value)
+    if type(value) ~= "table" then
+        return value
+    end
+
+    local isArray = true
+    for key in pairs(value) do
+        if type(key) ~= "number" then
+            isArray = false
+            break
+        end
+    end
+
+    local out = {}
+    if isArray then
+        for _, item in ipairs(value) do
+            out[#out + 1] = item
+        end
+        return out
+    end
+
+    for key, flag in pairs(value) do
+        if flag == true and type(key) == "string" then
+            out[#out + 1] = key
+        end
+    end
+    return out
+end
+
+-- Прокси над элементом WindUI: .Value всегда читается "живьём",
+-- а SetValue/SetValues работают как в старом API.
+local function bindOption(element, methods, getters)
+    methods = methods or {}
+    getters = getters or {}
+    return setmetatable({}, {
+        __index = function(_, key)
+            if getters[key] then
+                return getters[key]()
+            end
+            if methods[key] then
+                return methods[key]
+            end
+            return element[key]
+        end,
+        __newindex = function(_, key, value)
+            element[key] = value
+        end,
+    })
+end
+
+local Library = {
+    Options = {},
+    Toggles = {},
+    ForceCheckbox = false,
+    ShowToggleFrameInKeybinds = true,
+    Window = UiWindow,
+}
+
+local unloadCallbacks = {}
+
+function Library:Notify(text, duration)
+    pcall(function()
+        WindUI:Notify({
+            Title = "Mine a Mountain",
+            Content = tostring(text),
+            Duration = tonumber(duration) or 3,
+        })
+    end)
+end
+
+function Library:OnUnload(callback)
+    if type(callback) == "function" then
+        unloadCallbacks[#unloadCallbacks + 1] = callback
+    end
+end
+
+function Library:Toggle(value)
+    if value == nil then
+        UiWindow:Toggle()
+    elseif value then
+        UiWindow:Open()
+    else
+        UiWindow:Close()
+    end
+end
+
+function Library:Unload()
+    local callbacks = unloadCallbacks
+    unloadCallbacks = {}
+    for _, callback in ipairs(callbacks) do
+        pcall(callback)
+    end
+    pcall(function()
+        UiWindow:Destroy()
+    end)
+end
+
+local libraryRaw = Library
+Library = setmetatable({}, {
+    __index = libraryRaw,
+    __newindex = function(_, key, value)
+        if key == "ToggleKeybind" then
+            local code = value and keyCodeOf(value.Value)
+            if code then
+                pcall(function()
+                    UiWindow:SetToggleKey(code)
+                end)
+            end
+        end
+        libraryRaw[key] = value
+    end,
+})
+
+-- WindUI Keybind не вызывает Callback при смене бинда, поэтому следим
+-- за значением MenuKeybind и обновляем клавишу открытия окна.
+task.spawn(function()
+    local last
+    while not UiWindow.Destroyed do
+        local option = Library.Options.MenuKeybind
+        local name = option and option.Value
+        if type(name) == "string" and name ~= last then
+            last = name
+            local code = keyCodeOf(name)
+            if code then
+                pcall(function()
+                    UiWindow:SetToggleKey(code)
+                end)
+            end
+        end
+        task.wait(0.2)
+    end
+end)
+
+-- Все элементы с Flag: нужны, чтобы конфиг WindUI сохранял и загружал их
+-- независимо от того, какой конфиг был "текущим" в момент создания.
+local flagRegistry = {}
+
+local function createKeybind(section, id, config, fallbackTitle)
+    config = config or {}
+    local element = section:Keybind({
+        Title = config.Text or fallbackTitle or id,
+        Value = config.Default or "F",
+        Flag = id,
+        Callback = function(value)
+            if id == "MenuKeybind" then
+                local code = keyCodeOf(value)
+                if code then
+                    pcall(function()
+                        UiWindow:SetToggleKey(code)
+                    end)
+                end
+            end
+        end,
+    })
+
+    local option = bindOption(element, {
+        SetValue = function(_, value)
+            element:Set(value)
+        end,
+    })
+    Library.Options[id] = option
+    flagRegistry[id] = element
+    return option
+end
+
+-- AddLabel: обычный текст, который умеет SetText и AddKeyPicker.
+local function createLabel(section, text)
+    local state = {
+        paragraph = section:Paragraph({ Title = tostring(text or "") }),
+    }
+
+    local label = {}
+
+    function label:SetText(value)
+        if state.paragraph then
+            state.paragraph:SetTitle(tostring(value))
+        end
+    end
+
+    function label:AddKeyPicker(id, config)
+        if state.paragraph then
+            pcall(function()
+                state.paragraph:Destroy()
+            end)
+            state.paragraph = nil
+        end
+        return createKeybind(section, id, config, text)
+    end
+
+    return label
+end
+
+local function createGroupbox(tab, title, icon)
+    local section = tab:Section({
+        Title = tostring(title or "Group"),
+        Icon = icon,
+        Box = true,
+        BoxBorder = true,
+        Opened = true,
+    })
+
+    local box = {}
+
+    function box:AddToggle(id, config)
+        config = config or {}
+        local default = config.Default == true
+        local element = section:Toggle({
+            Title = config.Text or id,
+            Desc = config.Desc,
+            Value = default,
+            Flag = id,
+            Callback = function(value)
+                if config.Callback then
+                    config.Callback(value)
+                end
+            end,
+        })
+
+        local option = bindOption(element, {
+            SetValue = function(_, value)
+                element:Set(value)
+            end,
+        })
+        Library.Options[id] = option
+        Library.Toggles[id] = option
+        flagRegistry[id] = element
+
+        -- WindUI не вызывает Callback при создании — делаем как в Obsidian.
+        if config.Callback then
+            pcall(config.Callback, default)
+        end
+        return option
+    end
+
+    function box:AddSlider(id, config)
+        config = config or {}
+        local default = tonumber(config.Default) or tonumber(config.Min) or 0
+        local element = section:Slider({
+            Title = config.Text or id,
+            Desc = config.Desc,
+            Flag = id,
+            Step = 1,
+            Value = {
+                Min = tonumber(config.Min) or 0,
+                Max = tonumber(config.Max) or 100,
+                Default = default,
+            },
+            Callback = function(value)
+                if config.Callback then
+                    config.Callback(value)
+                end
+            end,
+        })
+
+        local option = bindOption(element, {
+            SetValue = function(_, value)
+                element:Set(tonumber(value) or default)
+            end,
+        }, {
+            Value = function()
+                return element.Value and element.Value.Default or default
+            end,
+        })
+        Library.Options[id] = option
+        flagRegistry[id] = element
+
+        if config.Callback then
+            pcall(config.Callback, default)
+        end
+        return option
+    end
+
+    function box:AddDropdown(id, config)
+        config = config or {}
+        local element = section:Dropdown({
+            Title = config.Text or id,
+            Desc = config.Desc,
+            Flag = id,
+            Values = config.Values or {},
+            Multi = config.Multi == true,
+            AllowNone = config.AllowNull == true,
+            SearchBarEnabled = false,
+            Callback = function(value)
+                if config.Callback then
+                    config.Callback(value)
+                end
+            end,
+        })
+
+        local option = bindOption(element, {
+            SetValues = function(_, values)
+                element:Refresh(values or {})
+            end,
+            SetValue = function(_, value)
+                element:Select(toSelection(value))
+            end,
+        })
+        Library.Options[id] = option
+        flagRegistry[id] = element
+        return option
+    end
+
+    function box:AddInput(id, config)
+        config = config or {}
+        local element = section:Input({
+            Title = config.Text or id,
+            Desc = config.Desc,
+            Flag = id,
+            Placeholder = config.Placeholder or "Enter text...",
+            Value = tostring(config.Default or ""),
+            Callback = function(value)
+                if config.Callback then
+                    config.Callback(value)
+                end
+            end,
+        })
+
+        local option = bindOption(element, {
+            SetValue = function(_, value)
+                element:Set(tostring(value or ""))
+            end,
+        }, {
+            -- Input обновляет .Value только по FocusLost, поэтому читаем текст
+            -- прямо из TextBox: иначе имя конфига может быть "старым".
+            Value = function()
+                local ok, text = pcall(function()
+                    local box = element.InputFrame.UIElements.Main:FindFirstChild("TextBox", true)
+                    return box and box.Text
+                end)
+                if ok and type(text) == "string" then
+                    return text
+                end
+                return element.Value or ""
+            end,
+        })
+        Library.Options[id] = option
+        flagRegistry[id] = element
+        return option
+    end
+
+    function box:AddButton(text, callback)
+        return section:Button({
+            Title = tostring(text or "Button"),
+            Icon = "",
+            Justify = "Between",
+            Callback = function()
+                if callback then
+                    callback()
+                end
+            end,
+        })
+    end
+
+    function box:AddDivider()
+        return section:Divider()
+    end
+
+    function box:AddLabel(text)
+        return createLabel(section, text)
+    end
+
+    return box
+end
+
+local function createTab(title, icon)
+    local tab = UiWindow:Tab({
+        Title = tostring(title or "Tab"),
+        Icon = icon,
+    })
+
+    local wrapper = {}
+
+    function wrapper:AddLeftGroupbox(groupTitle, groupIcon)
+        return createGroupbox(tab, groupTitle, groupIcon)
+    end
+
+    function wrapper:AddRightGroupbox(groupTitle, groupIcon)
+        return createGroupbox(tab, groupTitle, groupIcon)
+    end
+
+    return wrapper
+end
+
+local Window = {}
+
+function Window:AddTab(title, icon)
+    return createTab(title, icon)
+end
 
 local Tabs = {
     esp = Window:AddTab("ESP", "eye"),
@@ -330,6 +750,188 @@ local Tabs = {
 local EventsTab = Window:AddTab("Events", "calendar")
 local SettingsTab = Window:AddTab("Settings", "sliders-horizontal")
 local OtherTab = Window:AddTab("Other", "box")
+
+-- ====================================================================
+-- SaveManager / ThemeManager: обёртки над WindUI ConfigManager
+-- ====================================================================
+local SaveManager = {}
+local ThemeManager = {}
+
+local saveFolder = "Skeltx"
+local autoloadPath = "WindUI/" .. saveFolder .. "/autoload.txt"
+
+local function configManager()
+    local manager = UiWindow.ConfigManager
+    if type(manager) == "table" then
+        return manager
+    end
+    return nil
+end
+
+function SaveManager:SetLibrary() end
+function SaveManager:IgnoreThemeSettings() end
+function SaveManager:SetIgnoreIndexes() end
+
+function SaveManager:SetFolder(folder)
+    if type(folder) == "string" and folder ~= "" then
+        saveFolder = folder
+        autoloadPath = "WindUI/" .. saveFolder .. "/autoload.txt"
+    end
+end
+
+function SaveManager:RefreshConfigList()
+    local manager = configManager()
+    if not manager then
+        return {}
+    end
+    local ok, list = pcall(function()
+        return manager:AllConfigs()
+    end)
+    if ok and type(list) == "table" then
+        return list
+    end
+    return {}
+end
+
+function SaveManager:Save(name)
+    if type(name) ~= "string" or name:gsub("%s", "") == "" then
+        return false, "empty config name"
+    end
+    local manager = configManager()
+    if not manager then
+        return false, "config manager is unavailable"
+    end
+    local ok, err = pcall(function()
+        local config = manager:CreateConfig(name)
+        if not config then
+            error("failed to create config")
+        end
+        for flag, element in pairs(flagRegistry) do
+            config:Register(flag, element)
+        end
+        config:Save()
+    end)
+    if not ok then
+        return false, tostring(err)
+    end
+    return true
+end
+
+function SaveManager:Load(name)
+    if type(name) ~= "string" or name == "" then
+        return false, "no config selected"
+    end
+    local manager = configManager()
+    if not manager then
+        return false, "config manager is unavailable"
+    end
+    local ok, result, err = pcall(function()
+        local config = manager:CreateConfig(name)
+        if not config then
+            error("failed to create config")
+        end
+        for flag, element in pairs(flagRegistry) do
+            config:Register(flag, element)
+        end
+        return config:Load()
+    end)
+    if not ok then
+        return false, tostring(result)
+    end
+    if result == false then
+        return false, tostring(err or "failed to load config")
+    end
+    return true
+end
+
+function SaveManager:Delete(name)
+    if type(name) ~= "string" or name == "" then
+        return false, "no config selected"
+    end
+    local manager = configManager()
+    if not manager then
+        return false, "config manager is unavailable"
+    end
+    local ok, success, err = pcall(function()
+        return manager:DeleteConfig(name)
+    end)
+    if not ok then
+        return false, tostring(success)
+    end
+    if success then
+        return true
+    end
+    return false, tostring(err or "failed to delete config")
+end
+
+local function readAutoload()
+    local ok, name = pcall(function()
+        if isfile and isfile(autoloadPath) then
+            local value = tostring(readfile(autoloadPath) or "")
+            value = value:gsub("%s+$", "")
+            if value ~= "" then
+                return value
+            end
+        end
+        return nil
+    end)
+    if ok then
+        return name
+    end
+    return nil
+end
+
+local function writeAutoload(name)
+    pcall(function()
+        if type(name) == "string" and name ~= "" then
+            if makefolder then
+                pcall(makefolder, "WindUI")
+                pcall(makefolder, "WindUI/" .. saveFolder)
+            end
+            if writefile then
+                writefile(autoloadPath, name)
+            end
+        elseif delfile and isfile and isfile(autoloadPath) then
+            delfile(autoloadPath)
+        end
+    end)
+end
+
+function SaveManager:GetAutoloadConfig()
+    return readAutoload() or "none"
+end
+
+function SaveManager:SaveAutoloadConfig(name)
+    local saved, err = SaveManager:Save(name)
+    if not saved then
+        return false, err
+    end
+    writeAutoload(name)
+    return true
+end
+
+function SaveManager:DeleteAutoLoadConfig()
+    writeAutoload(nil)
+    return true
+end
+
+function SaveManager:LoadAutoloadConfig()
+    local name = readAutoload()
+    if not name then
+        return
+    end
+    task.spawn(function()
+        task.wait(1)
+        pcall(function()
+            SaveManager:Load(name)
+        end)
+    end)
+end
+
+function ThemeManager:SetLibrary() end
+function ThemeManager:SetFolder() end
+function ThemeManager:IgnoreThemeSettings() end
+function ThemeManager:ApplyToTab() end
 
 local EspHolder = Instance.new("Folder")
 EspHolder.Name = "UniverseCrystalEsp"

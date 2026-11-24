@@ -33,15 +33,13 @@ $mainExports = @(
 )
 
 $reshowCode = @'
--- === Гарантия видимости окна: AutoShow в Obsidian срабатывает один раз при
--- создании окна; если в этот момент что-то из библиотечных аддонов пометило
--- загрузку активной, окно может остаться скрытым. Через 3 секунды после
--- полной загрузки всех модулей принудительно показываем, если скрыто. ===
+-- === Гарантия видимости окна (WindUI): если по какой-то причине окно
+-- оказалось закрытым после загрузки модулей, через 3 секунды открываем. ===
 task.delay(3, function()
     pcall(function()
-        local frame = Library.Window and Library.Window.MainFrame
-        if Library.Window and frame and (not Library.Toggled or not frame.Visible) then
-            Library:Toggle(true)
+        local w = Library.Window
+        if w and not w.Destroyed and w.Closed then
+            w:Open()
         end
     end)
 end)
@@ -139,66 +137,66 @@ end)
 $fragments = [ordered]@{
     '00_main.lua' = @{
         Title = 'CORE — конфиг, сервисы, стейт, UI-окно, общие хелперы'
-        Ranges = @('1-738', '1327-1486')
+        Ranges = @('1-1340', '1929-2088')
         Imports = @()
         ExtraBody = $schedulerCode
         Exports = $mainExports
     }
     '10_esp.lua' = @{
         Title = 'ESP — движок ESP кристаллов/игроков + вкладка Crystals + Player ESP (UI)'
-        Ranges = @('739-1326', '3185-3275')
+        Ranges = @('1341-1928', '3787-3877')
         Exports = @('clearRegistry','clearPlayerEsp','unwatchContainers','newLabel')
     }
     '15_net.lua' = @{
         Title = 'NET — серверный хоп/тёплый пул серверов, авто-rejoin'
-        Ranges = @('3559-3800')
+        Ranges = @('4161-4402')
         Exports = @('Net')
     }
     '20_boulders.lua' = @{
         Title = 'BOULDERS — движок Mountain (копание валунов), aimTeleport, вкладка Boulders, Boulder Farm'
-        Ranges = @('2074-2710', '3276-3309', '3801-4997')
+        Ranges = @('2676-3312', '3878-3911', '4403-5599')
         Exports = @('Mountain','Farm','aimTeleport','tpToRank','fireRemote','unfavoriteAll','mountainSpot','mountainSpan','getSellCFrame')
         LocalImports = @('newLabel')
         LazyImports = @('Move','crystalPrompt','firePrompt','sortedByScore')
     }
     '30_farm.lua' = @{
         Title = 'FARM — промпты/авто-сбор кристаллов, бэкпак, Auto Farm Crystal'
-        Ranges = @('1487-1898', '3434-3464', '4998-5936', '6017-6021')
+        Ranges = @('2089-2500', '4036-4066', '5600-6538', '6619-6623')
         Exports = @('Money','restoreInstantPrompts','crystalPrompt','firePrompt')
         LocalImports = @('Mountain','Farm','fireRemote','unfavoriteAll','mountainSpot','mountainSpan')
         LazyImports = @('Move')
     }
     '40_shop.lua' = @{
         Title = 'SHOP — Bomb Auto Buy (закупка бомб)'
-        Ranges = @('5938-6015')
+        Ranges = @('6540-6617')
         Exports = @()
     }
     '50_teleports.lua' = @{
         Title = 'TELEPORTS — Top Crystals, Teleports (UI), обработка инпута (E/aim-TP)'
-        Ranges = @('2037-2072', '3310-3433', '3509-3558')
+        Ranges = @('2639-2674', '3912-4035', '4111-4160')
         Exports = @()
         LocalImports = @('tpToRank','fireRemote','unfavoriteAll','getSellCFrame')
         LazyImports = @('Move','firePrompt')
     }
     '60_movement.lua' = @{
         Title = 'MOVEMENT — Speed/Noclip/InfJump/Fly + вкладка Movement'
-        Ranges = @('1900-1956', '2711-3184', '3465-3508')
+        Ranges = @('2502-2558', '3313-3786', '4067-4110')
         Exports = @('Move','setSpeedBoost')
     }
     '70_settings.lua' = @{
         Title = 'SETTINGS — SaveManager, ThemeManager, вкладка Settings, cleanupAll/unload'
-        Ranges = @('6023-6231')
+        Ranges = @('6625-6833')
         Exports = @()
         LocalImports = @('Mountain','Farm','Money','Net','Move','setSpeedBoost','restoreInstantPrompts','clearRegistry','clearPlayerEsp','unwatchContainers')
     }
     '80_events.lua' = @{
         Title = 'EVENTS — вкладка Events (Halloween 2026: candy/ghost/pumpkin)'
-        Ranges = @('6233-6807')
+        Ranges = @('6835-7409')
         Exports = @('_eventsStops')
     }
     '90_other.lua' = @{
         Title = 'OTHER — Other (Collect Rune, FPS Boost) + перенос Boulders ESP/Farm (Analog) в Boulders'
-        Ranges = @('6810-7464')
+        Ranges = @('7412-8067')
         ExtraBody = $reshowCode
         Exports = @()
         LocalImports = @('_eventsStops')
