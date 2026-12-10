@@ -549,7 +549,8 @@ local function createGroupbox(tab, title, icon)
         Icon = icon,
         Box = true,
         BoxBorder = true,
-        Opened = true,
+        -- Секции стартуют свёрнутыми: на вкладке виден только список групп.
+        Opened = false,
     })
 
     local box = {}
@@ -721,14 +722,31 @@ local function createTab(title, icon)
         Icon = icon,
     })
 
+    -- Две независимые колонки, как в Obsidian: левые и правые группы
+    -- раскладываются своими стеками и друг на друга не влияют.
+    local columns = tab:HStack({})
+    local leftColumn = columns:VStack({})
+    local rightColumn = columns:VStack({})
+
+    -- HStack ставит детям Size.Y.Scale = 1; при AutomaticSize="Y" у самого
+    -- HStack это даёт циклическую разметку, поэтому фиксируем высоту по контенту.
+    local gap = tonumber(tab.Gap) or 6
+    local halfOffset = -math.floor(gap / 2)
+    for _, column in ipairs({ leftColumn, rightColumn }) do
+        local columnFrame = column.ElementFrame
+        if columnFrame then
+            columnFrame.Size = UDim2.new(0.5, halfOffset, 0, 0)
+        end
+    end
+
     local wrapper = {}
 
     function wrapper:AddLeftGroupbox(groupTitle, groupIcon)
-        return createGroupbox(tab, groupTitle, groupIcon)
+        return createGroupbox(leftColumn, groupTitle, groupIcon)
     end
 
     function wrapper:AddRightGroupbox(groupTitle, groupIcon)
-        return createGroupbox(tab, groupTitle, groupIcon)
+        return createGroupbox(rightColumn, groupTitle, groupIcon)
     end
 
     return wrapper

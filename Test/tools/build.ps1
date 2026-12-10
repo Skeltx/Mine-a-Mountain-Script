@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Source = 'D:\Projects\OpenCode\MaM\MaM.lua',
     [string]$OutDir = 'D:\Projects\GitHub\Mine-a-Mountain-Script\Test\src'
 )
@@ -137,66 +137,66 @@ end)
 $fragments = [ordered]@{
     '00_main.lua' = @{
         Title = 'CORE — конфиг, сервисы, стейт, UI-окно, общие хелперы'
-        Ranges = @('1-1340', '1929-2088')
+        Ranges = @('1-1358', '1947-2106')
         Imports = @()
         ExtraBody = $schedulerCode
         Exports = $mainExports
     }
     '10_esp.lua' = @{
         Title = 'ESP — движок ESP кристаллов/игроков + вкладка Crystals + Player ESP (UI)'
-        Ranges = @('1341-1928', '3787-3877')
+        Ranges = @('1359-1946', '3805-3895')
         Exports = @('clearRegistry','clearPlayerEsp','unwatchContainers','newLabel')
     }
     '15_net.lua' = @{
         Title = 'NET — серверный хоп/тёплый пул серверов, авто-rejoin'
-        Ranges = @('4161-4402')
+        Ranges = @('4179-4420')
         Exports = @('Net')
     }
     '20_boulders.lua' = @{
         Title = 'BOULDERS — движок Mountain (копание валунов), aimTeleport, вкладка Boulders, Boulder Farm'
-        Ranges = @('2676-3312', '3878-3911', '4403-5599')
+        Ranges = @('2694-3330', '3896-3929', '4421-5617')
         Exports = @('Mountain','Farm','aimTeleport','tpToRank','fireRemote','unfavoriteAll','mountainSpot','mountainSpan','getSellCFrame')
         LocalImports = @('newLabel')
         LazyImports = @('Move','crystalPrompt','firePrompt','sortedByScore')
     }
     '30_farm.lua' = @{
         Title = 'FARM — промпты/авто-сбор кристаллов, бэкпак, Auto Farm Crystal'
-        Ranges = @('2089-2500', '4036-4066', '5600-6538', '6619-6623')
+        Ranges = @('2107-2518', '4054-4084', '5618-6556', '6637-6641')
         Exports = @('Money','restoreInstantPrompts','crystalPrompt','firePrompt')
         LocalImports = @('Mountain','Farm','fireRemote','unfavoriteAll','mountainSpot','mountainSpan')
         LazyImports = @('Move')
     }
     '40_shop.lua' = @{
         Title = 'SHOP — Bomb Auto Buy (закупка бомб)'
-        Ranges = @('6540-6617')
+        Ranges = @('6558-6635')
         Exports = @()
     }
     '50_teleports.lua' = @{
         Title = 'TELEPORTS — Top Crystals, Teleports (UI), обработка инпута (E/aim-TP)'
-        Ranges = @('2639-2674', '3912-4035', '4111-4160')
+        Ranges = @('2657-2692', '3930-4053', '4129-4178')
         Exports = @()
         LocalImports = @('tpToRank','fireRemote','unfavoriteAll','getSellCFrame')
         LazyImports = @('Move','firePrompt')
     }
     '60_movement.lua' = @{
         Title = 'MOVEMENT — Speed/Noclip/InfJump/Fly + вкладка Movement'
-        Ranges = @('2502-2558', '3313-3786', '4067-4110')
+        Ranges = @('2520-2576', '3331-3804', '4085-4128')
         Exports = @('Move','setSpeedBoost')
     }
     '70_settings.lua' = @{
         Title = 'SETTINGS — SaveManager, ThemeManager, вкладка Settings, cleanupAll/unload'
-        Ranges = @('6625-6833')
+        Ranges = @('6643-6851')
         Exports = @()
         LocalImports = @('Mountain','Farm','Money','Net','Move','setSpeedBoost','restoreInstantPrompts','clearRegistry','clearPlayerEsp','unwatchContainers')
     }
     '80_events.lua' = @{
         Title = 'EVENTS — вкладка Events (Halloween 2026: candy/ghost/pumpkin)'
-        Ranges = @('6835-7409')
+        Ranges = @('6853-7427')
         Exports = @('_eventsStops')
     }
     '90_other.lua' = @{
         Title = 'OTHER — Other (Collect Rune, FPS Boost) + перенос Boulders ESP/Farm (Analog) в Boulders'
-        Ranges = @('7412-8067')
+        Ranges = @('7430-8085')
         ExtraBody = $reshowCode
         Exports = @()
         LocalImports = @('_eventsStops')
