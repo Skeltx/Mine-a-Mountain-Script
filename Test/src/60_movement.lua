@@ -157,11 +157,44 @@ do
         local flyConn
         local noclipConn
         local jumpConn
+        local fallConn
+        local charConn
         local collisions = {}
+
+        local fallActive = false
+        local FALL_BLOCKED_STATES = {
+            [Enum.HumanoidStateType.FallingDown] = true,
+            [Enum.HumanoidStateType.Ragdoll] = true,
+        }
 
         local function humanoidOf()
             local character = LocalPlayer.Character
             return character and character:FindFirstChildOfClass("Humanoid")
+        end
+
+        -- Выключаем/включаем состояния, через которые игра роняет персонажа
+        -- в регдол при жёстком приземлении.
+        local function applyFallStates(humanoid, enabled)
+            if not humanoid then
+                return
+            end
+            pcall(function()
+                humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not enabled)
+                humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, not enabled)
+            end)
+        end
+
+        -- Если регдол уже навязан (скриптом игры/сервером) — мягко выходим из него.
+        local function cancelFall(humanoid)
+            if not humanoid or humanoid.Health <= 0 then
+                return
+            end
+            pcall(function()
+                humanoid.PlatformStand = false
+                if FALL_BLOCKED_STATES[humanoid:GetState()] then
+                    humanoid:ChangeState(Enum.HumanoidStateType.Running)
+                end
+            end)
         end
 
         local function dropMovers()
@@ -381,10 +414,61 @@ do
             end
         end
 
+        function Move.setFallProtection(value)
+            fallActive = value
+
+            local humanoid = humanoidOf()
+            applyFallStates(humanoid, value)
+            if value then
+                cancelFall(humanoid)
+            end
+
+            if value then
+                if not fallConn then
+                    fallConn = Services.RunService.Heartbeat:Connect(function()
+                        if not fallActive then
+                            return
+                        end
+                        local ok, err = pcall(function()
+                            local hum = humanoidOf()
+                            if not hum then
+                                return
+                            end
+                            if hum.PlatformStand or FALL_BLOCKED_STATES[hum:GetState()] then
+                                cancelFall(hum)
+                            end
+                        end)
+                        if not ok then
+                            reportError("fallProtect", err)
+                        end
+                    end)
+                end
+                if not charConn then
+                    charConn = LocalPlayer.CharacterAdded:Connect(function(character)
+                        local hum = character:WaitForChild("Humanoid", 5)
+                        if fallActive and hum then
+                            applyFallStates(hum, true)
+                        end
+                    end)
+                end
+                return
+            end
+
+            if fallConn then
+                fallConn:Disconnect()
+                fallConn = nil
+            end
+            if charConn then
+                charConn:Disconnect()
+                charConn = nil
+            end
+        end
+
         function Move.shutdown()
             Move.setFly(false)
             Move.setNoclip(false)
             Move.setInfJump(false)
+            Move.setFallProtection(false)
             Move.glideStop()
         end
     end
@@ -629,6 +713,13 @@ do
             Text = "Inf Jump",
             Default = false,
             Callback = Move.setInfJump,
+        })
+
+        MoveBox:AddToggle("FallProtection", {
+            Text = "Fall Protection",
+            Desc = "No ragdoll / fall damage on landing",
+            Default = false,
+            Callback = Move.setFallProtection,
         })
 
         MoveBox:AddDivider()

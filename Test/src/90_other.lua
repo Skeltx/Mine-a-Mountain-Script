@@ -591,7 +591,7 @@ end
 -- FPS BOOST
 -- ====================================================================
 do
-    local FpsBox = OtherTab:AddRightGroupbox("FPS Boost", "gauge")
+    local FpsBox = OtherTab:AddLeftGroupbox("FPS Boost", "gauge")
 
     local fpsBoostOn = false
     local savedLighting = nil
