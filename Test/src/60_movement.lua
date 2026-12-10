@@ -159,12 +159,26 @@ do
         local jumpConn
         local fallConn
         local charConn
+        local fallHealthConn
+        local fallRayParams
         local collisions = {}
 
+        -- ---------------------------------------------------------------
+        -- Fall Protection: игра роняет персонажа в регдол и снимает HP при
+        -- жёстком приземлении. Гасим и регдол, и урон.
+        -- ---------------------------------------------------------------
         local fallActive = false
-        local FALL_BLOCKED_STATES = {
+        local fallHumanoid
+        local fallInfo = {
+            health = 0,       -- HP до урона от падения
+            falling = false,
+            restoreUntil = 0, -- до этого времени возвращаем HP, если его сняли
+        }
+
+        local RAGDOLL_STATES = {
             [Enum.HumanoidStateType.FallingDown] = true,
             [Enum.HumanoidStateType.Ragdoll] = true,
+            [Enum.HumanoidStateType.PlatformStanding] = true,
         }
 
         local function humanoidOf()
@@ -179,20 +193,55 @@ do
                 return
             end
             pcall(function()
+                humanoid.RequiresNeck = not enabled
                 humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not enabled)
                 humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, not enabled)
             end)
         end
 
-        -- Если регдол уже навязан (скриптом игры/сервером) — мягко выходим из него.
-        local function cancelFall(humanoid)
+        -- Возврат из регдола: игра может выключать Motor6D, ставить
+        -- PlatformStand или менять состояние Humanoid — отменяем всё.
+        local function unragdoll(humanoid)
             if not humanoid or humanoid.Health <= 0 then
                 return
             end
+            local character = humanoid.Parent
+            if character then
+                for _, item in ipairs(character:GetDescendants()) do
+                    if item:IsA("Motor6D") and not item.Enabled then
+                        pcall(function()
+                            item.Enabled = true
+                        end)
+                    end
+                end
+            end
             pcall(function()
                 humanoid.PlatformStand = false
-                if FALL_BLOCKED_STATES[humanoid:GetState()] then
+            end)
+            if RAGDOLL_STATES[humanoid:GetState()] then
+                pcall(function()
                     humanoid:ChangeState(Enum.HumanoidStateType.Running)
+                end)
+            end
+        end
+
+        -- Возврат HP, снятого при падении. Окно восстановления открывается,
+        -- пока персонаж в полёте, и ещё 2 секунды после приземления.
+        local function watchFallHealth(humanoid)
+            if fallHealthConn then
+                fallHealthConn:Disconnect()
+                fallHealthConn = nil
+            end
+            fallHealthConn = humanoid.HealthChanged:Connect(function(health)
+                if not fallActive or not fallHumanoid or health <= 0 then
+                    return
+                end
+                if os.clock() <= fallInfo.restoreUntil and health < fallInfo.health then
+                    pcall(function()
+                        fallHumanoid.Health = math.min(fallHumanoid.MaxHealth, fallInfo.health)
+                    end)
+                elseif health > fallInfo.health then
+                    fallInfo.health = health
                 end
             end)
         end
@@ -419,8 +468,16 @@ do
 
             local humanoid = humanoidOf()
             applyFallStates(humanoid, value)
-            if value then
-                cancelFall(humanoid)
+            if value and humanoid then
+                if not fallRayParams then
+                    fallRayParams = RaycastParams.new()
+                    fallRayParams.FilterType = Enum.RaycastFilterType.Exclude
+                    fallRayParams.IgnoreWater = true
+                end
+                unragdoll(humanoid)
+                fallHumanoid = humanoid
+                fallInfo.health = humanoid.Health
+                watchFallHealth(humanoid)
             end
 
             if value then
@@ -431,11 +488,56 @@ do
                         end
                         local ok, err = pcall(function()
                             local hum = humanoidOf()
-                            if not hum then
+                            if not hum or hum.Health <= 0 then
                                 return
                             end
-                            if hum.PlatformStand or FALL_BLOCKED_STATES[hum:GetState()] then
-                                cancelFall(hum)
+                            local now = os.clock()
+                            if hum ~= fallHumanoid then
+                                fallHumanoid = hum
+                                fallInfo.health = hum.Health
+                                fallInfo.falling = false
+                                fallInfo.restoreUntil = 0
+                                if fallRayParams then
+                                    fallRayParams.FilterDescendantsInstances = { hum.Parent }
+                                end
+                                watchFallHealth(hum)
+                            end
+
+                            local state = hum:GetState()
+                            if hum.PlatformStand or RAGDOLL_STATES[state] then
+                                unragdoll(hum)
+                                state = hum:GetState()
+                            end
+
+                            -- Мягкая посадка: гасим скорость у самой земли, чтобы
+                            -- игра не считала приземление жёстким.
+                            local root = getRoot()
+                            if state == Enum.HumanoidStateType.Freefall and root and fallRayParams then
+                                local speed = root.AssemblyLinearVelocity
+                                if speed.Y < -45 then
+                                    local reach = 4 + math.min(14, -speed.Y * 0.1)
+                                    local hit = Services.Workspace:Raycast(
+                                        root.Position,
+                                        Vector3.new(0, -reach, 0),
+                                        fallRayParams
+                                    )
+                                    if hit then
+                                        root.AssemblyLinearVelocity = Vector3.new(speed.X, -16, speed.Z)
+                                    end
+                                end
+                            end
+
+                            if state == Enum.HumanoidStateType.Freefall then
+                                fallInfo.falling = true
+                                fallInfo.restoreUntil = math.max(fallInfo.restoreUntil, now + 0.4)
+                            elseif fallInfo.falling then
+                                fallInfo.falling = false
+                                fallInfo.restoreUntil = math.max(fallInfo.restoreUntil, now + 2)
+                                if hum.Health < fallInfo.health then
+                                    pcall(function()
+                                        hum.Health = math.min(hum.MaxHealth, fallInfo.health)
+                                    end)
+                                end
                             end
                         end)
                         if not ok then
@@ -462,6 +564,11 @@ do
                 charConn:Disconnect()
                 charConn = nil
             end
+            if fallHealthConn then
+                fallHealthConn:Disconnect()
+                fallHealthConn = nil
+            end
+            fallHumanoid = nil
         end
 
         function Move.shutdown()
@@ -715,13 +822,6 @@ do
             Callback = Move.setInfJump,
         })
 
-        MoveBox:AddToggle("FallProtection", {
-            Text = "Fall Protection",
-            Desc = "No ragdoll / fall damage on landing",
-            Default = false,
-            Callback = Move.setFallProtection,
-        })
-
         MoveBox:AddDivider()
 
         MoveBox:AddToggle("Fly", {
@@ -739,11 +839,18 @@ do
             Compact = false,
             Callback = Move.setFlySpeed,
         })
+
+        local ProtectionBox = Tabs.movement:AddRightGroupbox("Protection", "shield")
+        ProtectionBox:AddToggle("FallProtection", {
+            Text = "Fall Protection",
+            Desc = "No ragdoll / fall damage on landing",
+            Default = false,
+            Callback = Move.setFallProtection,
+        })
     end
 
     install()
 end
-
 
 
 -- === Экспорт модуля ===
