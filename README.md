@@ -1,6 +1,8 @@
 # Mine-a-Mountain-Script
 Roblox Script for place Mine a Mountain.
 
+> English version: [README_EN.md](README_EN.md)
+
 Чтобы не вставлять весь код в ваш инжектор, используйте эту ссылку:
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/Mine-a-Mountain-Script/main/Start.lua"))()
@@ -14,7 +16,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/Mine-a-Mountai
 ### Описание
 Самостоятельный скрипт для игры Mine a Mountain, созданный и редактируемый вместе с ИИ. Возможно, будет вносить правки в код официального разработчика игры — следите за обновлениями.
 
-Текущая версия: **v0.7**
+Текущая версия: **v0.8**
 
 ---
 
@@ -133,7 +135,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/Mine-a-Mountai
 - **Перезаход при падении сервера**: скрипт сам возвращается в игру (warm-пул серверов, авто-rejoin при критичных ошибках сети).
 - **Статусные уведомления**: все действия фарм-движков отражаются в статус-метках и нотификациях; ошибки видны в консоли (F9).
 - **Защита фильтров**: ESP и авто-фарм уважают фильтр Min Value — кристаллы ниже порога игнорируются.
-- Модульная структура лежит в `Test/` (эксперименты), стабильная версия — `MaM v0.7.lua`.
+- Модульная структура лежит в `Test/` (эксперименты), стабильная версия — `MaM v0.8.lua`.
 
 ## Важно
 Скрипт написан в развлекательных целях. Использование может нарушать правила игры — используйте на свой риск.
@@ -141,8 +143,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Skeltx/Mine-a-Mountai
 ## Структура репозитория
 ```
 Start.lua          — загрузчик последней версии
-MaM v0.7.lua       — актуальный скрипт (v0.7)
-Old Versions/      — предыдущие версии (MaM v0.5.lua, MaM v0.6.lua)
+MaM v0.8.lua       — актуальный скрипт (v0.8)
+README_EN.md       — README на английском
+Old Versions/      — предыдущие версии (MaM v0.5.lua, MaM v0.6.lua, MaM v0.7.lua)
 Test/              — экспериментальные сборки (модульные)
 ```
 

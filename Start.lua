@@ -1,13 +1,13 @@
 -- ============================================================
--- MaM — Start (загрузчик последней свежей версии)
+-- MaM — Start (loader for the latest release)
 --
--- Ссылку ниже обновляем при каждой публикации новой версии.
--- Запуск в Xeno: вставить содержимое этого файла и выполнить
--- (или просто загрузить этот файл, если инжектор умеет).
+-- Update the links below with every release.
+-- Run in Xeno: paste this file and execute
+-- (or just load the file if your injector supports it).
 -- ============================================================
 
-local VERSION = "v0.7"
-local URL = "https://raw.githubusercontent.com/Skeltx/Mine-a-Mountain-Script/main/MaM%20v0.7.lua"
+local VERSION = "v0.8"
+local URL = "https://raw.githubusercontent.com/Skeltx/Mine-a-Mountain-Script/main/MaM%20v0.8.lua"
 
-print("[MaM] Загрузка последней версии (" .. VERSION .. ") ...")
+print("[MaM] Loading latest version (" .. VERSION .. ") ...")
 loadstring(game:HttpGet(URL))()
