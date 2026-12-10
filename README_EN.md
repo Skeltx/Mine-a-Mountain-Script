@@ -16,7 +16,7 @@ Tested on the Xeno injector. No key required.
 ### Description
 A standalone script for *Mine a Mountain*, written and maintained together with AI. It may patch parts of the game's own developer code — keep an eye on updates.
 
-Current version: **v0.9**
+Current version: **v1.0**
 
 ---
 
@@ -124,7 +124,7 @@ Current version: **v0.9**
 | Feature | Description |
 |---|---|
 | **Configs** | Full config manager: create / load / overwrite / delete / refresh the list. A config can be set to autoload when the script starts. All settings are saved. |
-| **Themes** | Interface theme switching (ThemeManager). |
+| **Themes** | Interface theme switching: 16 WindUI presets. The choice is saved and applied on the next launch. |
 | **Menu Bind** | Key that opens/closes the menu. |
 | **Unload** | Fully unloads the script: restores lighting/effects and stops all labels and loops. |
 
@@ -136,7 +136,7 @@ Current version: **v0.9**
 - **Status notifications**: every farming engine action is reflected in status labels and notifications; errors are visible in the console (F9).
 - **Filter safety**: ESP and auto-farm respect the Min Value filter — crystals below the threshold are ignored.
 - **No external dependencies**: the WindUI library and icon packs are vendored in `lib/`, so the script does not rely on third-party repositories.
-- The modular structure lives in `Test/` (experiments); the stable release is `MaM v0.9.lua`.
+- The modular structure lives in `Test/` (experiments); the stable release is `MaM v1.0.lua`.
 
 ## Important
 The script is made for entertainment purposes. Using it may violate the game's rules — use at your own risk.
@@ -144,8 +144,8 @@ The script is made for entertainment purposes. Using it may violate the game's r
 ## Repository layout
 ```
 Start.lua          — loader for the latest release
-MaM v0.9.lua       — current script (v0.9)
-Old Versions/      — previous releases (v0.5 – v0.8)
+MaM v1.0.lua       — current script (v1.0)
+Old Versions/      — previous releases (v0.5 – v0.9)
 Test/              — experimental builds (modular)
 lib/               — vendored WindUI and icon packs (MIT)
 ```

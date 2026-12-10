@@ -319,12 +319,73 @@ if not windOk or type(WindUI) ~= "table" then
     error("[MaM] WindUI load failed: " .. tostring(WindUI))
 end
 
+-- Выбранная тема живёт отдельным файлом: окно создаётся раньше, чем
+-- появляются конфиги WindUI, а тему надо применить уже на старте.
+local THEME_PATH = "WindUI/Skeltx/theme.txt"
+
+local function readSavedTheme()
+    if not (isfile and readfile and isfile(THEME_PATH)) then
+        return nil
+    end
+    local ok, value = pcall(function()
+        local text = tostring(readfile(THEME_PATH) or ""):gsub("%s+$", "")
+        if text ~= "" then
+            return text
+        end
+        return nil
+    end)
+    return ok and value or nil
+end
+
+local function writeSavedTheme(name)
+    pcall(function()
+        if makefolder then
+            pcall(makefolder, "WindUI")
+            pcall(makefolder, "WindUI/Skeltx")
+        end
+        if writefile then
+            writefile(THEME_PATH, tostring(name))
+        end
+    end)
+end
+
+-- Пресеты тем WindUI: тот же набор, что даёт сама библиотека.
+local THEME_NAMES = {
+    "Dark",
+    "Light",
+    "Rose",
+    "Plant",
+    "Red",
+    "Indigo",
+    "Sky",
+    "Violet",
+    "Amber",
+    "Emerald",
+    "Midnight",
+    "Crimson",
+    "Monokai Pro",
+    "Cotton Candy",
+    "Mellowsi",
+    "Rainbow",
+}
+
+local function isKnownTheme(name)
+    for _, candidate in ipairs(THEME_NAMES) do
+        if candidate == name then
+            return candidate
+        end
+    end
+    return nil
+end
+
+local savedTheme = isKnownTheme(readSavedTheme()) or "Dark"
+
 local UiWindow = WindUI:CreateWindow({
     Title = "Mine a Mountain",
     Author = "by Skeltx",
     Folder = "Skeltx",
     Icon = "mountain",
-    Theme = "Dark",
+    Theme = savedTheme,
     Size = UDim2.fromOffset(660, 480),
     MinSize = Vector2.new(560, 360),
     MaxSize = Vector2.new(900, 640),
@@ -1010,10 +1071,42 @@ function SaveManager:LoadAutoloadConfig()
     end)
 end
 
+-- Пресеты берутся из THEME_NAMES, объявленного рядом с окном.
+local currentTheme = savedTheme
+local themePicker = nil
+
+local function applyTheme(name)
+    if type(name) ~= "string" or name == "" or name == currentTheme then
+        return
+    end
+    local ok = pcall(function()
+        WindUI:SetTheme(name)
+    end)
+    if ok then
+        currentTheme = name
+        writeSavedTheme(name)
+    end
+end
+
 function ThemeManager:SetLibrary() end
 function ThemeManager:SetFolder() end
 function ThemeManager:IgnoreThemeSettings() end
-function ThemeManager:ApplyToTab() end
+
+function ThemeManager:ApplyToTab(tab)
+    if themePicker or not tab then
+        return
+    end
+    local box = tab:AddRightGroupbox("Themes", "palette")
+    themePicker = box:AddDropdown("ThemePreset", {
+        Text = "Theme preset",
+        Values = THEME_NAMES,
+        Multi = false,
+        Callback = function(value)
+            applyTheme(value)
+        end,
+    })
+    themePicker:SetValue(currentTheme)
+end
 
 local EspHolder = Instance.new("Folder")
 EspHolder.Name = "UniverseCrystalEsp"
