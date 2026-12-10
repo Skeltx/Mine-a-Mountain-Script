@@ -309,7 +309,7 @@ local CONTAINER_NAMES = { "DroppedCrystals", "Crystals" }
 -- Модули ниже по-прежнему вызывают AddLeftGroupbox/AddToggle/... —
 -- этот слой переводит их на нативные элементы WindUI.
 -- ====================================================================
-local WINDUI_URL = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"
+local WINDUI_URL = "https://raw.githubusercontent.com/Skeltx/Mine-a-Mountain-Script/main/lib/WindUI.lua"
 
 local windOk, WindUI = pcall(function()
     return loadstring(game:HttpGet(WINDUI_URL))()

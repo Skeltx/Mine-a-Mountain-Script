@@ -16,7 +16,7 @@ Tested on the Xeno injector. No key required.
 ### Description
 A standalone script for *Mine a Mountain*, written and maintained together with AI. It may patch parts of the game's own developer code — keep an eye on updates.
 
-Current version: **v0.8**
+Current version: **v0.9**
 
 ---
 
@@ -135,7 +135,8 @@ Current version: **v0.8**
 - **Rejoin on server failure**: the script returns to the game by itself (server warm pool, auto-rejoin on critical network errors).
 - **Status notifications**: every farming engine action is reflected in status labels and notifications; errors are visible in the console (F9).
 - **Filter safety**: ESP and auto-farm respect the Min Value filter — crystals below the threshold are ignored.
-- The modular structure lives in `Test/` (experiments); the stable release is `MaM v0.8.lua`.
+- **No external dependencies**: the WindUI library and icon packs are vendored in `lib/`, so the script does not rely on third-party repositories.
+- The modular structure lives in `Test/` (experiments); the stable release is `MaM v0.9.lua`.
 
 ## Important
 The script is made for entertainment purposes. Using it may violate the game's rules — use at your own risk.
@@ -143,9 +144,10 @@ The script is made for entertainment purposes. Using it may violate the game's r
 ## Repository layout
 ```
 Start.lua          — loader for the latest release
-MaM v0.8.lua       — current script (v0.8)
-Old Versions/      — previous releases (MaM v0.5.lua, MaM v0.6.lua)
+MaM v0.9.lua       — current script (v0.9)
+Old Versions/      — previous releases (v0.5 – v0.8)
 Test/              — experimental builds (modular)
+lib/               — vendored WindUI and icon packs (MIT)
 ```
 
 ### My socials
