@@ -282,6 +282,15 @@ local function cleanupAll()
     end
 
     State.rootPart = nil
+
+    local oldWindow = getgenv().MaMWindow
+    if oldWindow then
+        pcall(function()
+            oldWindow:Destroy()
+        end)
+        getgenv().MaMWindow = nil
+    end
+
     getgenv().UniverseLoaded = false
     getgenv().UniverseUnload = nil
 end

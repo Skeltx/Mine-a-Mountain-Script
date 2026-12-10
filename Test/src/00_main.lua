@@ -334,6 +334,10 @@ local UiWindow = WindUI:CreateWindow({
     HideSearchBar = false,
 })
 
+-- Ссылка для cleanupAll: при повторной инжекции старый экземпляр окна
+-- нужно уничтожить, иначе WindUI откажется создавать второе окно.
+getgenv().MaMWindow = UiWindow
+
 local function keyCodeOf(name)
     if typeof(name) == "EnumItem" then
         return name
@@ -626,27 +630,64 @@ local function createGroupbox(tab, title, icon)
 
     function box:AddDropdown(id, config)
         config = config or {}
-        local element = section:Dropdown({
+        local multi = config.Multi == true
+        local element
+
+        -- WindUI показывает в поле все выбранные пункты подряд, из-за чего
+        -- длинный список превращается в обрубок. Для мультивыбора пишем
+        -- короткую сводку: "All (N)" или "N selected".
+        local function refreshSummaryText()
+            if not multi then
+                return
+            end
+            pcall(function()
+                local ui = element.UIElements
+                local button = ui and ui.Dropdown
+                local label = button and button.Frame and button.Frame.Frame and button.Frame.Frame.TextLabel
+                if not label then
+                    return
+                end
+                local selected = type(element.Value) == "table" and #element.Value or 0
+                local total = type(element.Values) == "table" and #element.Values or 0
+                if selected <= 0 then
+                    label.Text = "--"
+                elseif total > 0 and selected >= total then
+                    label.Text = string.format("All (%d)", total)
+                else
+                    label.Text = string.format("%d selected", selected)
+                end
+            end)
+        end
+
+        element = section:Dropdown({
             Title = config.Text or id,
             Desc = config.Desc,
             Flag = id,
             Values = config.Values or {},
-            Multi = config.Multi == true,
+            Multi = multi,
             AllowNone = config.AllowNull == true,
             SearchBarEnabled = false,
             Callback = function(value)
                 if config.Callback then
                     config.Callback(value)
                 end
+                refreshSummaryText()
             end,
         })
 
         local option = bindOption(element, {
             SetValues = function(_, values)
                 element:Refresh(values or {})
+                -- Refresh выставляет Dropdown.Values уже после вывода текста,
+                -- поэтому перерисовываем подпись ещё раз.
+                pcall(function()
+                    element:Display()
+                end)
+                refreshSummaryText()
             end,
             SetValue = function(_, value)
                 element:Select(toSelection(value))
+                refreshSummaryText()
             end,
         })
         Library.Options[id] = option
