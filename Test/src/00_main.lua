@@ -653,6 +653,8 @@ local function createGroupbox(tab, title, icon)
                     label.Text = "--"
                 elseif total > 0 and selected >= total then
                     label.Text = string.format("All (%d)", total)
+                elseif total > 0 then
+                    label.Text = string.format("%d/%d", selected, total)
                 else
                     label.Text = string.format("%d selected", selected)
                 end
@@ -690,6 +692,27 @@ local function createGroupbox(tab, title, icon)
                 refreshSummaryText()
             end,
         })
+
+        -- WindUI держит под значение фиксированные 150 px, поэтому в узкой
+        -- колонке заголовок ломается по одной букве. Сужаем поле и отдаём
+        -- освободившееся место заголовку.
+        pcall(function()
+            local buttonWidth = 104
+            local button = element.UIElements and element.UIElements.Dropdown
+            if button then
+                button.Size = UDim2.new(0, buttonWidth, 0, 36)
+            end
+            local frame = element.DropdownFrame and element.DropdownFrame.UIElements
+            local titleFrame = frame and frame.Container and frame.Container.TitleFrame
+            if titleFrame then
+                titleFrame.Size = UDim2.new(1, -buttonWidth, 0, 0)
+            end
+            local title = frame and frame.Title
+            if title then
+                title.TextWrapped = false
+                title.TextTruncate = Enum.TextTruncate.AtEnd
+            end
+        end)
         Library.Options[id] = option
         flagRegistry[id] = element
         return option
