@@ -1,4 +1,10 @@
 # Mine-a-Mountain-Script
+
+> [!IMPORTANT]
+> **Репозиторий больше не поддерживается.** Разработчик этой версией игры больше не занимается — новых обновлений здесь не будет.
+> Игра получила вторую часть, актуальный скрипт и обновления: **[Mine-a-Mountain-2-Script](https://github.com/Skeltx/Mine-a-Mountain-2-Script)**.
+> Если всё же нужны обновления для этой версии — пишите в [Issues](https://github.com/Skeltx/Mine-a-Mountain-Script/issues), но они не гарантированы.
+
 Roblox Script for place Mine a Mountain.
 
 > English version: [README_EN.md](README_EN.md)
